@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard & Redis Cache</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-animations">
+        <div class="bubble bubble-1"></div>
+        <div class="bubble bubble-2"></div>
+        <div class="bubble bubble-3"></div>
+    </div>
+
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <i class="fa-solid fa-cloud-sun-rain logo-icon"></i>
+                <h1>Weather<span>Cache</span></h1>
+            </div>
+            <!-- Health Indicator -->
+            <div id="health-indicator" class="health-card">
+                <span class="health-dot status-unknown"></span>
+                <span id="health-text">Свързване с API...</span>
+            </div>
+        </header>
+
+        <!-- Main Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Panel: Controls & Search -->
+            <section class="control-panel glass">
+                <h2>Търсене на град</h2>
+                <p class="subtitle">Въведете град, за да проверите времето и състоянието на Redis кеша.</p>
+                
+                <form id="search-form" class="search-form">
+                    <div class="input-group">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="city-input" placeholder="Напр. София, Бургас, Лондон..." required autocomplete="off">
+                        <button type="submit" id="search-btn">
+                            <span class="btn-text">Търси</span>
+                            <i class="fa-solid fa-arrow-right btn-icon"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="quick-cities">
+                    <h3>Бърз избор:</h3>
+                    <div class="chips">
+                        <button class="city-chip" data-city="Sofia">София</button>
+                        <button class="city-chip" data-city="Varna">Варна</button>
+                        <button class="city-chip" data-city="Plovdiv">Пловдив</button>
+                        <button class="city-chip" data-city="Burgas">Бургас</button>
+                        <button class="city-chip" data-city="London">Лондон</button>
+                        <button class="city-chip" data-city="New York">Ню Йорк</button>
+                    </div>
+                </div>
+
+                <!-- Cache Info Card -->
+                <div class="cache-explanation-card">
+                    <h3><i class="fa-solid fa-bolt"></i> Как работи кешът?</h3>
+                    <ul>
+                        <li><span class="step-num">1</span> При първа заявка данните се извличат от <strong>Live API / Mock</strong> и се записват в <strong>Redis</strong>.</li>
+                        <li><span class="step-num">2</span> Всяко следващо търсене на същия град в рамките на <strong>5 минути</strong> се сервира моментално от Redis в рамките на микросекунди.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Right Panel: Weather & Cache Results -->
+            <section class="results-panel">
+                
+                <!-- Welcome/Placeholder View -->
+                <div id="welcome-view" class="welcome-card glass">
+                    <div class="welcome-content">
+                        <i class="fa-solid fa-temperature-half welcome-icon"></i>
+                        <h2>Метеорологична Станция & Redis Кеш</h2>
+                        <p>Въведете име на град или изберете бърз бутон от панела вляво, за да заредите данни в реално време.</p>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="loader" class="loader-container hidden">
+                    <div class="spinner"></div>
+                    <p>Извличане на данни...</p>
+                </div>
+
+                <!-- Weather Display Container (Hidden initially) -->
+                <div id="weather-view" class="weather-content hidden">
+                    
+                    <!-- Main Card (Glassmorphism) -->
+                    <div class="main-weather-card glass">
+                        <!-- Cache Badge -->
+                        <div class="cache-status-wrapper">
+                            <div id="cache-badge" class="cache-badge badge-miss">
+                                <span class="badge-dot"></span>
+                                <span id="cache-badge-text">LIVE (API)</span>
+                            </div>
+                        </div>
+
+                        <div class="weather-header">
+                            <div class="location-box">
+                                <h2 id="city-name">София</h2>
+                                <p id="fetch-time"><i class="fa-regular fa-clock"></i> Време на опресняване: --:--:--</p>
+                            </div>
+                            <div class="weather-icon-box">
+                                <img id="weather-icon" src="https://openweathermap.org/img/wn/01d@4x.png" alt="weather icon">
+                            </div>
+                        </div>
+
+                        <div class="temperature-box">
+                            <span id="temp-value">18</span><span class="temp-unit">°C</span>
+                        </div>
+                        <div id="weather-desc" class="weather-description">ясно небе</div>
+                    </div>
+
+                    <!-- Details Grid -->
+                    <div class="details-grid">
+                        <div class="detail-card glass">
+                            <i class="fa-solid fa-temperature-three-quarters detail-icon"></i>
+                            <div class="detail-info">
+                                <span class="detail-label">Усеща се като</span>
+                                <span id="feels-like-val" class="detail-value">17.2°C</span>
+                            </div>
+                        </div>
+                        <div class="detail-card glass">
+                            <i class="fa-solid fa-droplet detail-icon"></i>
+                            <div class="detail-info">
+                                <span class="detail-label">Влажност</span>
+                                <span id="humidity-val" class="detail-value">65%</span>
+                            </div>
+                        </div>
+                        <div class="detail-card glass">
+                            <i class="fa-solid fa-wind detail-icon"></i>
+                            <div class="detail-info">
+                                <span class="detail-label">Вятър</span>
+                                <span id="wind-val" class="detail-value">3.6 m/s</span>
+                            </div>
+                        </div>
+                        <div class="detail-card glass">
+                            <i class="fa-solid fa-gauge-high detail-icon"></i>
+                            <div class="detail-info">
+                                <span class="detail-label">Налягане</span>
+                                <span id="pressure-val" class="detail-value">1012 hPa</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Redis Telemetry Card -->
+                    <div class="telemetry-card glass">
+                        <div class="telemetry-header">
+                            <h3><i class="fa-solid fa-server"></i> Информация за Redis транзакцията</h3>
+                            <span id="cache-latency-badge" class="latency-badge text-fast">0.0 ms</span>
+                        </div>
+                        <div class="telemetry-details">
+                            <div class="telemetry-row">
+                                <span>Източник на данните:</span>
+                                <strong id="telemetry-source">Live OpenWeather API</strong>
+                            </div>
+                            <div class="telemetry-row">
+                                <span>Режим на генерация:</span>
+                                <strong id="telemetry-mode">Реален (API)</strong>
+                            </div>
+                            <div class="telemetry-row">
+                                <span>Време за реакция на сървъра:</span>
+                                <strong id="telemetry-server-time">-- ms</strong>
+                            </div>
+                            <div class="telemetry-row">
+                                <span>Статус на Redis ключа:</span>
+                                <span id="telemetry-redis-status" class="status-indicator">Записан (TTL: 300s)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # 1. Redis container for weather caching
+  redis:
+    image: redis:alpine
+    container_name: weather-redis
+    restart: always
+    expose:
+      - "6379"
+    networks:
+      - weather-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # 2. FastAPI Backend service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: weather-backend
+    restart: always
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      # Optional: Put your OpenWeatherMap API key here. 
+      # If left empty, the application will automatically generate mock weather data.
+      - OPENWEATHER_API_KEY=
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - weather-net
+
+  # 3. Nginx Frontend service
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: weather-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - weather-net
+
+networks:
+  weather-net:
+    driver: bridge
